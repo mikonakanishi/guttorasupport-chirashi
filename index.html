@@ -164,14 +164,14 @@ function hbars(items){ // [label, value]
   const max=Math.max(1,...items.map(i=>i[1]));
   return items.map(([l,v])=>`<div class="hb"><div>${l}</div><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><div class="v">${fmt(v)}</div></div>`).join("");
 }
-function matrix(rows, firstHead, extraCols){ // rows: {label, extra:[], v:[]}
+function matrix(rows, firstHead, extraCols, tailHead){ // rows: {label, extra:[], v:[]}
   const max=Math.max(1,...rows.flatMap(r=>r.v));
   const colTot=zeros(); rows.forEach(r=>addTo(colTot,r.v));
-  let h=`<div class="scroll"><table><thead><tr><th class="l">${firstHead}</th>${extraCols.map(c=>`<th class="l">${c}</th>`).join("")}${FLYERS.map(f=>`<th>${f}</th>`).join("")}<th>合計</th></tr></thead><tbody>`;
+  let h=`<div class="scroll"><table><thead><tr><th class="l">${firstHead}</th>${extraCols.map(c=>`<th class="l">${c}</th>`).join("")}${FLYERS.map(f=>`<th>${f}</th>`).join("")}<th>合計</th>${tailHead?`<th>${tailHead}</th>`:""}</tr></thead><tbody>`;
   rows.forEach(r=>{
-    h+=`<tr><td class="l">${r.label}</td>${r.extra.map(e=>`<td class="l">${e}</td>`).join("")}${r.v.map(v=>`<td ${heat(v,max)}>${v?fmt(v):"-"}</td>`).join("")}<td><b>${fmt(sum(r.v))}</b></td></tr>`;
+    h+=`<tr><td class="l">${r.label}</td>${r.extra.map(e=>`<td class="l">${e}</td>`).join("")}${r.v.map(v=>`<td ${heat(v,max)}>${v?fmt(v):"-"}</td>`).join("")}<td><b>${fmt(sum(r.v))}</b></td>${tailHead?(r.tail||""):""}</tr>`;
   });
-  h+=`<tr class="tot"><td class="l">合計</td>${extraCols.map(()=>"<td></td>").join("")}${colTot.map(v=>`<td>${fmt(v)}</td>`).join("")}<td>${fmt(sum(colTot))}</td></tr></tbody></table></div>`;
+  h+=`<tr class="tot"><td class="l">合計</td>${extraCols.map(()=>"<td></td>").join("")}${colTot.map(v=>`<td>${fmt(v)}</td>`).join("")}<td>${fmt(sum(colTot))}</td>${tailHead?"<td></td>":""}</tr></tbody></table></div>`;
   return h;
 }
 
@@ -207,10 +207,14 @@ function viewStore(){
 
 function viewPerson(){
   const ps=people();
-  const rows=ps.map(p=>({
+  const storeTot={},storeCnt={};
+  ps.forEach(p=>{storeTot[p.store]=(storeTot[p.store]||0)+p.total;storeCnt[p.store]=(storeCnt[p.store]||0)+1;});
+  const seen={};
+  const rows=ps.map(p=>{const first=!seen[p.store];seen[p.store]=1;return {
+    tail:first?`<td rowspan="${storeCnt[p.store]}" style="background:#fff0f7;font-weight:800;font-size:16px;text-align:center;vertical-align:middle;border-left:2px solid #ffc2dd">${p.store}<br>${fmt(storeTot[p.store])}<span style="font-size:11px;font-weight:400"> 枚</span></td>`:"",
     label:p.name+(p.sub===0?` <span class="badge">未提出</span>`:p.total===0?` <span class="badge zero">0枚</span>`:""),
-    extra:[p.store,`<span class="badge sup">${p.sup}</span>`],v:p.v}));
-  return `<div class="card"><h2>② 営業個別 × チラシ別 配布枚数（店舗順）</h2>${matrix(rows,"営業",["店舗","担当支援"])}
+    extra:[p.store,`<span class="badge sup">${p.sup}</span>`],v:p.v};});
+  return `<div class="card"><h2>② 営業個別 × チラシ別 配布枚数（店舗順）</h2>${matrix(rows,"営業",["店舗","担当支援"],"店舗合計")}
   <div class="note">「未提出」＝フォーム回答なし、「0枚」＝回答はあるが全て0枚。同一人物の複数回答は合算しています。</div></div>`;
 }
 
