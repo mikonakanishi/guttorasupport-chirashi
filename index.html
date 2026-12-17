@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>チラシ配布ダッシュボード</title>
+<style>
+:root{
+  --card:#ffffff; --ink:#4a3b52; --muted:#9a88a6;
+  --pink:#ff8fbf; --pink2:#ffc2dd; --lav:#b9a7ff; --mint:#8fe3c8; --sky:#9bd7ff; --lemon:#ffe58f; --line:#f3e6ee;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,sans-serif;background:linear-gradient(160deg,#e6e7eb 0%,#d9dbe1 100%);background-attachment:fixed;color:var(--ink);min-height:100vh}
+header{padding:20px 16px 8px;max-width:1280px;margin:0 auto}
+h1{margin:0;font-size:24px;color:#e0709f;letter-spacing:.04em}
+.sub{color:#6b6f7b;font-size:12px;margin-top:4px}
+.bar{max-width:1280px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:0;padding:9px 18px;border-radius:999px;background:rgba(255,255,255,.75);color:#8a6aa0;font-size:14px;cursor:pointer;box-shadow:0 1px 4px rgba(60,60,80,.15)}
+.tab.on{background:linear-gradient(135deg,#ff8fbf,#b9a7ff);color:#fff;font-weight:700}
+.btn{border:0;padding:9px 16px;border-radius:999px;background:#fff;color:#ff6fa8;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 6px rgba(255,143,191,.35)}
+.btn:active{transform:scale(.96)}
+.btn.spin .ic{display:inline-block;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.stat{color:#6b6f7b;font-size:12px}
+select{padding:8px 12px;border-radius:12px;border:2px solid #fff;font-size:14px;background:#fff;color:var(--ink)}
+.lbl{color:#6b6f7b;font-size:12px}
+main{max-width:1280px;margin:0 auto;padding:8px 16px 40px}
+.card{background:var(--card);border-radius:20px;padding:18px;margin-bottom:16px;box-shadow:0 4px 14px rgba(60,60,80,.12);border:2px solid #fff}
+.card h2{margin:0 0 12px;font-size:16px;border-left:6px solid var(--pink);padding-left:10px;border-radius:3px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border-radius:20px;padding:14px;border-top:6px solid var(--pink);box-shadow:0 4px 14px rgba(60,60,80,.12)}
+.kpi:nth-child(2){border-color:var(--lav)}.kpi:nth-child(3){border-color:var(--lemon)}.kpi:nth-child(4){border-color:var(--mint)}
+.kpi .n{font-size:28px;font-weight:800}.kpi .t{font-size:12px;color:var(--muted)}
+.hb{display:grid;grid-template-columns:130px 1fr 64px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.hb .track{background:#fbeef5;border-radius:6px;height:18px;overflow:hidden}
+.hb .fill{height:100%;background:linear-gradient(90deg,var(--pink),var(--lav));border-radius:6px}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:900px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{background:#fff0f7;position:sticky;top:0;font-weight:600;font-size:12px}
+th:first-child,td:first-child,td.l,th.l{text-align:left}
+tr.tot td{font-weight:800;background:#fff0f7}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:#fff0b8;color:#8a6a00}
+.badge.zero{background:#ffd6d6;color:#a03a4a}
+.badge.sup{background:#d9f7ec;color:#2a7a62}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.sup-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.sup-head b{font-size:18px}.sup-head .tt{font-size:24px;font-weight:800;color:#ff6fa8}
+.meta{font-size:12px;color:var(--muted);margin-bottom:8px}
+details{margin-top:8px;font-size:13px}summary{cursor:pointer;color:#8a7bd8}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+footer{max-width:1280px;margin:0 auto;padding:0 16px 24px;color:#7d818d;font-size:12px}
+@media(max-width:600px){.hb{grid-template-columns:100px 1fr 54px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌸 チラシ配布ダッシュボード</h1>
+  <div class="sub" id="updated"></div>
+</header>
+<div class="bar">
+  <span class="lbl">配布月</span><select id="month"></select>
+  <span class="lbl">店舗</span><select id="storeSel"></select>
+  <div class="tabs" id="tabs"></div>
+  <button class="btn" id="refresh"><span class="ic">🔄</span> 更新</button>
+  <span class="stat" id="status"></span>
+</div>
+<main id="view"></main>
+<footer>データ元：チラシ配布集計（Googleフォーム回答）／同一店舗・同一営業の複数回答は合算して表示</footer>
+
+<script>
+/* ===== 設定 ===== */
+// 「元データ」シートを「ウェブに公開 → CSV」した URL を入れると、ページを開くたびに最新データを読み込みます。
+// 空のままなら下の埋め込みデータ(DATA)を表示します。
+const CSV_URL = "";
+
+const FLYERS = ["グットラ販売","グットラ求車","買取","建機販売","建機買取","部品(両面)","DPFマフラー","リビルト部品","カーゴリース","リース保険","板金架修","SDGS","レンタル＆リース","コンテナ","整備"];
+const STORES = ["北海道","東北","東京","新潟","愛知","大阪","岡山","福岡"];
+
+// 担当支援リスト（店舗|営業 で個別指定 → なければ店舗で指定）
+const SUPPORT_BY_PERSON = {
+  "東北|石井":"小澤","東北|佐藤":"小澤",
+  "東北|伊藤":"冨田","東北|中澤":"冨田"
+};
+const SUPPORT_BY_STORE = {
+  "北海道":"古澤","東京":"福島","新潟":"垣原","愛知":"阿久根",
+  "大阪":"西田","岡山":"西田","福岡":"垣原"
+};
+// 営業名簿（未提出の人も一覧に出すため）
+const ROSTER = [
+ ["北海道","草場"],["北海道","平賀"],["北海道","平井"],["北海道","西坂"],
+ ["東北","伊藤"],["東北","中澤"],["東北","佐藤"],
+ ["東京","阿部"],["東京","荒居"],["東京","泉"],
+ ["新潟","加藤岳"],["新潟","門馬"],
+ ["愛知","村上"],["愛知","安東"],["愛知","大西"],
+ ["大阪","加藤快"],["大阪","斎藤"],["大阪","石川"],
+ ["岡山","鈴木"],
+ ["福岡","石井"],["福岡","新田"],["福岡","上原"]
+];
+
+/* ===== 埋め込みデータ [配布月, 店舗, 営業, 15種類の枚数] ===== */
+let DATA = [
+["2026年11月","東北","佐藤",2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+["2026年11月","東京","泉",6,6,6,6,6,8,8,8,6,6,4,4,4,4,0],
+["2026年11月","東京","荒居",3,3,3,3,3,3,3,3,0,0,3,3,0,3,0],
+["2026年11月","東北","中澤",6,6,5,4,4,6,6,6,4,2,5,4,4,4,4],
+["2026年11月","東京","阿部",8,8,8,8,8,8,8,8,0,0,8,8,0,8,0],
+["2026年11月","大阪","加藤快",5,5,5,5,5,5,5,5,5,5,5,5,0,0,0],
+["2026年11月","大阪","斎藤",4,4,5,1,1,3,3,3,1,1,1,1,0,0,0],
+["2026年11月","大阪","石川",2,2,2,2,2,2,2,2,2,2,2,2,0,0,0],
+["2026年11月","愛知","大西",5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],
+["2026年11月","愛知","安東",5,5,5,3,3,3,5,5,3,3,5,3,3,3,3],
+["2026年11月","東北","佐藤",3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+["2026年11月","愛知","村上",3,3,3,3,3,3,3,3,3,3,3,3,3,3,3],
+["2026年11月","北海道","草場",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+["2026年11月","北海道","平賀",0,0,0,0,0,25,25,25,0,0,0,0,0,0,0],
+["2026年11月","北海道","平井",10,0,10,3,3,10,0,10,0,0,0,0,0,0,0],
+["2026年11月","北海道","西坂",0,0,2,0,0,2,0,0,0,0,0,0,0,0,0],
+["2026年11月","福岡","新田",2,2,2,2,2,2,2,2,0,0,0,2,0,2,0],
+["2026年11月","福岡","上原",1,1,1,0,0,1,1,1,0,0,0,0,0,0,0],
+["2026年11月","新潟","加藤岳",15,5,15,5,5,15,15,15,0,0,0,0,0,0,0],
+["2026年11月","岡山","鈴木",5,6,5,2,2,3,3,3,4,3,3,2,0,0,0],
+["2026年11月","新潟","門馬",5,0,6,3,3,5,0,0,3,0,0,0,4,0,0],
+["2026年11月","福岡","石井",0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+];
+const UPDATED = "2026/12/17 時点のデータ";
+
+/* ===== ユーティリティ ===== */
+const sum = a => a.reduce((x,y)=>x+y,0);
+const fmt = n => n.toLocaleString("ja-JP");
+const supporterOf = (store,name) => SUPPORT_BY_PERSON[store+"|"+name] || SUPPORT_BY_STORE[store] || "未設定";
+const zeros = () => FLYERS.map(()=>0);
+const addTo = (acc,row)=>{ row.forEach((v,i)=>acc[i]+=v); return acc; };
+const monthKey = m => { const x=/(\d+)年(\d+)月/.exec(m); return x? +x[1]*100+ +x[2] : 0; };
+
+let state = {tab:"all", month:"__all__", store:"__all__"};
+
+function filtered(){
+  return DATA.filter(r => (state.month==="__all__"||r[0]===state.month));
+}
+// 営業ごとに集約（名簿ベース。未提出も0で出す）
+function people(){
+  const map = new Map();
+  ROSTER.forEach(([s,n])=>map.set(s+"|"+n,{store:s,name:n,sub:0,v:zeros()}));
+  filtered().forEach(r=>{
+    const k=r[1]+"|"+r[2];
+    if(!map.has(k)) map.set(k,{store:r[1],name:r[2],sub:0,v:zeros()});
+    const p=map.get(k); p.sub++; addTo(p.v,r.slice(3));
+  });
+  let arr=[...map.values()].map(p=>({...p,total:sum(p.v),sup:supporterOf(p.store,p.name)}));
+  if(state.store!=="__all__") arr=arr.filter(p=>p.store===state.store);
+  return arr;
+}
+
+function heat(v,max){
+  if(!v) return "";
+  const a=Math.min(1,v/max);
+  return `style="background:rgba(255,143,191,${(0.08+a*0.55).toFixed(2)})"`;
+}
+function hbars(items){ // [label, value]
+  const max=Math.max(1,...items.map(i=>i[1]));
+  return items.map(([l,v])=>`<div class="hb"><div>${l}</div><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div><div class="v">${fmt(v)}</div></div>`).join("");
+}
+function matrix(rows, firstHead, extraCols){ // rows: {label, extra:[], v:[]}
+  const max=Math.max(1,...rows.flatMap(r=>r.v));
+  const colTot=zeros(); rows.forEach(r=>addTo(colTot,r.v));
+  let h=`<div class="scroll"><table><thead><tr><th class="l">${firstHead}</th>${extraCols.map(c=>`<th class="l">${c}</th>`).join("")}${FLYERS.map(f=>`<th>${f}</th>`).join("")}<th>合計</th></tr></thead><tbody>`;
+  rows.forEach(r=>{
+    h+=`<tr><td class="l">${r.label}</td>${r.extra.map(e=>`<td class="l">${e}</td>`).join("")}${r.v.map(v=>`<td ${heat(v,max)}>${v?fmt(v):"-"}</td>`).join("")}<td><b>${fmt(sum(r.v))}</b></td></tr>`;
+  });
+  h+=`<tr class="tot"><td class="l">合計</td>${extraCols.map(()=>"<td></td>").join("")}${colTot.map(v=>`<td>${fmt(v)}</td>`).join("")}<td>${fmt(sum(colTot))}</td></tr></tbody></table></div>`;
+  return h;
+}
+
+/* ===== 各タブ ===== */
+function viewAll(){
+  const ps=people(); const tot=zeros(); ps.forEach(p=>addTo(tot,p.v));
+  const byStore=STORES.map(s=>[s,sum(ps.filter(p=>p.store===s).flatMap(p=>p.v))]);
+  const active=ps.filter(p=>p.total>0).length;
+  return `
+  <div class="kpis">
+    <div class="kpi"><div class="n">${fmt(sum(tot))}</div><div class="t">総配布枚数</div></div>
+    <div class="kpi"><div class="n">${active}<span style="font-size:14px"> / ${ps.length}名</span></div><div class="t">配布実績のある営業</div></div>
+    <div class="kpi"><div class="n">${fmt(Math.round(sum(tot)/Math.max(1,active)))}</div><div class="t">配布者1人あたり枚数</div></div>
+    <div class="kpi"><div class="n">${ps.filter(p=>p.sub===0).length}名</div><div class="t">未提出</div></div>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>チラシ種類別 配布枚数</h2>${hbars(FLYERS.map((f,i)=>[f,tot[i]]).sort((a,b)=>b[1]-a[1]))}</div>
+    <div class="card"><h2>店舗別 配布枚数</h2>${hbars(byStore.sort((a,b)=>b[1]-a[1]))}</div>
+  </div>`;
+}
+
+function viewStore(){
+  const ps=people();
+  const rows=STORES.filter(s=>state.store==="__all__"||state.store===s).map(s=>{
+    const v=zeros(); ps.filter(p=>p.store===s).forEach(p=>addTo(v,p.v));
+    const names=ps.filter(p=>p.store===s);
+    return {label:s,extra:[`${names.filter(p=>p.total>0).length}/${names.length}名`, [...new Set(names.map(p=>p.sup))].join("・")],v};
+  });
+  return `<div class="card"><h2>① 店舗別 × チラシ別 配布枚数</h2>${matrix(rows,"店舗",["配布者/人数","担当支援"])}
+  <div class="note">色が濃いほど枚数が多いセルです。</div></div>
+  <div class="card"><h2>店舗別 合計</h2>${hbars(rows.map(r=>[r.label,sum(r.v)]).sort((a,b)=>b[1]-a[1]))}</div>`;
+}
+
+function viewPerson(){
+  const ps=people().sort((a,b)=>b.total-a.total);
+  const rows=ps.map(p=>({
+    label:p.name+(p.sub===0?` <span class="badge">未提出</span>`:p.total===0?` <span class="badge zero">0枚</span>`:""),
+    extra:[p.store,`<span class="badge sup">${p.sup}</span>`],v:p.v}));
+  return `<div class="card"><h2>② 営業個別 × チラシ別 配布枚数（合計の多い順）</h2>${matrix(rows,"営業",["店舗","担当支援"])}
+  <div class="note">「未提出」＝フォーム回答なし、「0枚」＝回答はあるが全て0枚。同一人物の複数回答は合算しています。</div></div>`;
+}
+
+function viewSupport(){
+  const ps=people();
+  const sups=[...new Set(ps.map(p=>p.sup))];
+  const data=sups.map(s=>{
+    const m=ps.filter(p=>p.sup===s); const v=zeros(); m.forEach(p=>addTo(v,p.v));
+    return {s,m,v,total:sum(v),stores:[...new Set(m.map(p=>p.store))]};
+  }).sort((a,b)=>b.total-a.total);
+  const cards=data.map(d=>`
+    <div class="card">
+      <div class="sup-head"><b>${d.s}</b><span class="tt">${fmt(d.total)}<span style="font-size:12px;color:#9a88a6"> 枚</span></span></div>
+      <div class="meta">担当店舗：${d.stores.join("・")} ／ 営業 ${d.m.length}名（配布あり ${d.m.filter(p=>p.total>0).length}名）</div>
+      ${hbars(FLYERS.map((f,i)=>[f,d.v[i]]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]))||""}
+      <details><summary>担当営業の内訳</summary>
+        ${d.m.sort((a,b)=>b.total-a.total).map(p=>`<div class="hb" style="grid-template-columns:110px 1fr 60px"><div>${p.store} ${p.name}${p.sub===0?' <span class="badge">未提出</span>':''}</div><div class="track"><div class="fill" style="width:${p.total/Math.max(1,...d.m.map(x=>x.total))*100}%"></div></div><div class="v">${fmt(p.total)}</div></div>`).join("")}
+      </details>
+    </div>`).join("");
+  const rows=data.map(d=>({label:d.s,extra:[d.stores.join("・"),`${d.m.length}名`],v:d.v}));
+  return `<div class="card"><h2>③ 担当支援別 × チラシ別 配布枚数</h2>${matrix(rows,"担当支援",["担当店舗","営業数"])}</div>
+  <div class="grid">${cards}</div>`;
+}
+
+/* ===== 描画 ===== */
+const TABS=[["all","全体"],["store","店舗別"],["person","営業個別"],["support","担当支援別"]];
+function render(){
+  document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab ${state.tab===k?"on":""}" data-k="${k}">${l}</button>`).join("");
+  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{state.tab=b.dataset.k;render();});
+  const f={all:viewAll,store:viewStore,person:viewPerson,support:viewSupport}[state.tab];
+  document.getElementById("view").innerHTML=f();
+}
+function buildFilters(){
+  const months=[...new Set(DATA.map(r=>r[0]))].sort((a,b)=>monthKey(b)-monthKey(a));
+  const ms=document.getElementById("month");
+  const keep=state.month;
+  ms.innerHTML=`<option value="__all__">累計</option>`+months.map(m=>`<option>${m}</option>`).join("");
+  state.month=(keep!=="__init__"&&(keep==="__all__"||months.includes(keep)))?keep:(months[0]||"__all__");
+  ms.value=state.month;
+}
+function initFilters(){
+  state.month="__init__";
+  buildFilters();
+  document.getElementById("month").onchange=e=>{state.month=e.target.value;render();};
+  const ss=document.getElementById("storeSel");
+  ss.innerHTML=`<option value="__all__">全店舗</option>`+STORES.map(s=>`<option>${s}</option>`).join("");
+  ss.onchange=()=>{state.store=ss.value;render();};
+  document.getElementById("updated").textContent=UPDATED;
+}
+
+/* ===== スプレッドシート読込 ===== */
+const REFRESH_SEC = 60;   // 自動更新の間隔（秒）
+const FORM_KEYS = ["グットラ販売チラシ","グットラ求車チラシ","買取チラシ","建機販売チラシ","建機買取チラシ","部品チラシ","DPFマフラーチラシ","リビルト部品チラシ","カーゴリースチラシ","リース保険チラシ","板金塗装","SDGSチラシ","レンタル＆リースチラシ","コンテナチラシ","整備チラシ"];
+function parseCSV(t){
+  const rows=[];let r=[],c="",q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){ if(ch=='"'){ if(t[i+1]=='"'){c+='"';i++;} else q=false;} else c+=ch; }
+    else if(ch=='"') q=true; else if(ch==",") {r.push(c);c="";}
+    else if(ch=="\n"){r.push(c);rows.push(r);r=[];c="";} else if(ch!="\r") c+=ch;}
+  if(c||r.length){r.push(c);rows.push(r);} return rows;
+}
+const num = x => { const n=parseFloat(String(x||"").replace(/,/g,"")); return isNaN(n)?0:n; };
+// 「フォームの回答」シート／「元データ」シートのどちらのCSVでも読めます
+function rowsToData(rows){
+  const head=rows[0].map(h=>h.trim()); const idx=n=>head.indexOf(n);
+  if(idx("担当営業")>=0){ // 元データ形式
+    return rows.slice(1).filter(r=>r[idx("配布月")]&&r[idx("店舗")]).map(r=>[
+      r[idx("配布月")].trim(), r[idx("店舗")].trim(), r[idx("担当営業")].trim(),
+      ...FLYERS.map(f=>num(r[idx(f)]))]);
+  }
+  // フォーム回答形式
+  const iM=idx("配布月"), iS=idx("店舗選択");
+  const fIdx=FORM_KEYS.map(k=>head.findIndex(h=>h.replace(/\s/g,"").startsWith(k)));
+  return rows.slice(1).filter(r=>r[iM]&&r[iS]).map(r=>{
+    const store=r[iS].trim(); const ni=idx(store+"店");
+    const name=(ni>=0&&r[ni]?r[ni]:"").trim()||"（不明）";
+    return [r[iM].trim(),store,name,...fIdx.map(i=>i>=0?num(r[i]):0)];
+  });
+}
+let lastSig="";
+async function loadLive(manual){
+  const st=document.getElementById("status"), btn=document.getElementById("refresh");
+  if(!CSV_URL){ st.textContent="※スプレッドシート未接続（埋め込みデータを表示中）"; return false; }
+  btn.classList.add("spin");
+  try{
+    const u=CSV_URL+(CSV_URL.includes("?")?"&":"?")+"_="+Date.now();
+    const res=await fetch(u,{cache:"no-store"}); if(!res.ok) throw new Error(res.status);
+    const live=rowsToData(parseCSV(await res.text()));
+    const sig=JSON.stringify(live); const changed=sig!==lastSig; lastSig=sig;
+    if(live.length&&changed){ DATA=live; }
+    const t=new Date().toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+    st.textContent=`最終更新 ${t}（${REFRESH_SEC}秒ごとに自動更新）`;
+    document.getElementById("updated").textContent=`スプレッドシートの最新データ（${DATA.length}件の回答）`;
+    return changed;
+  }catch(e){
+    st.textContent="⚠ 読込に失敗しました。埋め込みデータ/前回データを表示中";
+    console.warn(e); return false;
+  }finally{ setTimeout(()=>btn.classList.remove("spin"),400); }
+}
+async function refreshAll(manual){
+  const changed=await loadLive(manual);
+  if(changed){ buildFilters(); render(); }
+}
+(async()=>{
+  initFilters(); render();
+  document.getElementById("refresh").onclick=()=>refreshAll(true);
+  if(CSV_URL){ await refreshAll(false); setInterval(()=>refreshAll(false),REFRESH_SEC*1000); }
+  else document.getElementById("status").textContent="※スプレッドシート未接続（埋め込みデータを表示中）";
+})();
+</script>
+</body>
+</html>
